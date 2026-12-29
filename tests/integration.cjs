@@ -19,5 +19,15 @@ const run=s=>vm.runInContext(s,ctx);
  nodes.get('rights').checked=true;await nodes.get('grant').onclick();nodes.get('expected').value='6';nodes.get('expectedPages').value='3';await nodes.get('scan').onclick();assert.equal(run('job.items.length'),6);assert.equal(run('job.pages.length'),3);assert.equal(run('auditData().difference'),0);
  let id=run('job.id');await store.saveChapter({jobId:id,url:source+'/chuong-1',state:'done',title:'Chương 1',paragraphs:['Dữ liệu tự tạo để kiểm thử phục hồi.'],hash:'mock-hash',len:40,warnings:[]});await run('openJob(job.id)');assert.equal(run('counters().done'),1);assert.equal(run('counters().pending'),5);assert.equal(nodes.get('done').textContent,'1');assert.equal(nodes.get('rights').checked,false);
  run(`getChapter=async c=>({jobId:job.id,url:c.url,state:'done',title:c.title,paragraphs:['Văn bản kiểm thử do công cụ tạo.'],hash:c.url,len:40,warnings:[]})`);nodes.get('rights').checked=true;await nodes.get('grant').onclick();await nodes.get('collect').onclick();assert.equal(run('counters().done'),6);assert.equal((await store.chapters(id)).length,6);
+ // A source-wide refusal stops once; it is not counted as an individual chapter error.
+ await run('Promise.all(chosen().map(c=>Store.removeChapter(job.id,c.url)))');run('records.clear();render()');
+ run("globalThis.networkCalls=0;getChapter=async()=>{networkCalls++;throw new DownloadError('HTTP 403 – nguồn từ chối truy cập','access')}");
+ await run('collect(false)');assert.equal(run('networkCalls'),1);assert.equal(run('counters().errors'),0);assert.equal(run('job.sourceGate.type'),'access');assert(nodes.get('collect').disabled);
+ await run('collect(false)');assert.equal(run('networkCalls'),1);
+ // An explicitly authorized single-chapter recheck receiving 429 starts a cooldown.
+ run("getChapter=async()=>{networkCalls++;throw new DownloadError('HTTP 429','rate',120)}");
+ await run('preview()');assert.equal(run('networkCalls'),2);assert.equal(run('job.sourceGate.type'),'rate');assert(nodes.get('preview').disabled);
+ let until=run('guardUntil');await run('preview()');assert.equal(run('networkCalls'),2);assert.equal(run('guardUntil'),until);
+ console.log('PASS source gates: 403 stops once, no chapter error, no automatic retries, 429 cooldown not extended.');
  console.log('PASS Mobile controller: tạo dự án từ URL, quét 3 trang động, khôi phục kho lưu mô phỏng, tiếp tục chỉ mục chưa tải.');
 })().catch(e=>{console.error(e);process.exitCode=1});
