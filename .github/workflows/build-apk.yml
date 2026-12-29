@@ -38,10 +38,10 @@ jobs:
       - name: Verify APK signing
         run: |
           "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk TruyenExportMobile-v1.0.apk
-          sha256sum TruyenExportMobile-v1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk TruyenExportMobile-v1.0.1.apk
+          sha256sum TruyenExportMobile-v1.0.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: TruyenExportMobile-v1.0-APK
-          path: TruyenExportMobile-v1.0.apk
+          name: TruyenExportMobile-v1.0.1-APK
+          path: TruyenExportMobile-v1.0.1.apk
           if-no-files-found: error
