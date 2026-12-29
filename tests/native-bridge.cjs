@@ -1,0 +1,8 @@
+'use strict';
+const vm=require('vm'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+let received=[],cancelled=false,failed=false;
+const context={window:{},Blob,console,Buffer,setTimeout,clearTimeout};
+context.FileReader=class{readAsDataURL(blob){blob.arrayBuffer().then(b=>{this.result='data:application/octet-stream;base64,'+Buffer.from(b).toString('base64');this.onload()}).catch(e=>{this.error=e;this.onerror()})}};
+context.AndroidHost={request(id,action,raw){const args=JSON.parse(raw);let value,error=null;switch(action){case 'exportStart':value={token:'test'};received=[];break;case 'exportChunk':if(failed){error='I/O fixture';break}received.push(Buffer.from(args.data,'base64'));value=true;break;case 'exportFinish':value={bytes:Buffer.concat(received).length};break;case 'exportCancel':cancelled=true;value=true;break;default:error='Unknown';}queueMicrotask(()=>context.window.nativeReply(id,value,error))}};context.window.AndroidHost=context.AndroidHost;
+const ctx=vm.createContext(context);vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../app/src/main/assets/native.js'),'utf8'),ctx);
+(async()=>{const data=Buffer.alloc(600000,123);let out=await vm.runInContext('Native.save',ctx)(new Blob([data]),'sample.epub');assert.equal(out.bytes,data.length);assert.equal(received.length,3);assert.deepEqual(Buffer.concat(received),data);failed=true;await assert.rejects(vm.runInContext('Native.save',ctx)(new Blob([data]),'sample.epub'));assert(cancelled);console.log('PASS Native bridge mock: 3 chunks, exact bytes, cleanup after write error.');})().catch(e=>{console.error(e);process.exitCode=1});
